@@ -19,6 +19,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import { parse as parseToml } from 'smol-toml'
 import { Type } from '@sinclair/typebox'
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from '@mariozechner/pi-coding-agent'
+import { fetchGateway, installProxy } from './proxy.js'
 
 type NotificationLevel = 'info' | 'warning' | 'error'
 
@@ -133,7 +134,7 @@ const PROGRESS_HEARTBEAT_MS = 10_000
 /** 客户端日志（v3.21）：`~/.wisp-client.log`。
  *
  *  为什么非要有它：任务到底收没收到、回复有没有发出去、为什么被踢下线，
- *  在这之前**全无线索** —— 线上排「网关一直说 home-marci 还在处理、但 pi 这边没动静」时，
+ *  在这之前**全无线索** —— 线上排「网关一直说某个 agent 还在处理、但 pi 这边没动静」时，
  *  网关侧只能看到「投递成功」，agent 侧什么都看不到，只能猜。 */
 const CLIENT_LOG_PATH = join(homedir(), '.wisp-client.log')
 const LOG_MAX_BYTES = 512 * 1024
@@ -203,6 +204,8 @@ export default function gatewayClientExtension(pi: ExtensionAPI): void {
   } catch {
     /* 配置没就绪时先不带前缀，connect 成功后会有 */
   }
+  const proxy = installProxy()
+  if (proxy.warning) logLine(proxy.warning)
   let ws: WebSocket | null = null
   let running = false
   let agentIdle = true
@@ -510,7 +513,7 @@ export default function gatewayClientExtension(pi: ExtensionAPI): void {
    *  1. 回复帧在 socket 断开时被丢掉 → gateway 永远等不到终结帧，微信端被「还在处理」刷屏；
    *  2. gateway 重投同一 delivery_id（resume / 排队补投）→ 客户端会**重跑**一遍任务，
    *     用户收到两条不一致的回答。
-   *  都不是理论：线上 home-marci 一整天反复上下线，任务卡了 31 分钟没人收尾（v3.21）。 */
+   *  都不是理论：线上某个 agent 一整天反复上下线，任务卡了 31 分钟没人收尾（v3.21）。 */
   const answered = new Map<string, { frame: Record<string, unknown>; at: number }>()
   const ANSWER_KEEP = 200
   /** 断线期间要发的帧（重连后补发） */
@@ -1343,7 +1346,7 @@ function connect(cfg: GatewayConfig, quiet = false): void {
         continue
       }
       try {
-        const res = await fetch(`${origin}${m.url}?token=${encodeURIComponent(cfg.token)}`, {
+        const res = await fetchGateway(`${origin}${m.url}?token=${encodeURIComponent(cfg.token)}`, {
           signal: AbortSignal.timeout(60_000)
         })
         if (!res.ok) {
@@ -1848,6 +1851,7 @@ function connect(cfg: GatewayConfig, quiet = false): void {
 
   pi.on('session_start', async (_event, ctx) => {
     rememberContext(ctx)
+    if (proxy.warning && ctx.hasUI) ctx.ui.notify(proxy.warning, 'warning')
     if (migratedFrom) {
       notify(`已把旧配置迁移到 ${CONFIG_PATH}（原文件保留为 ${migratedFrom}.bak）`, 'info')
       migratedFrom = null

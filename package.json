@@ -1,6 +1,6 @@
 {
   "name": "pi-wisp-client",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "description": "Connect a pi session to a wisp-gateway as an agent (WeChat/QQ bridge client)",
   "main": "src/index.ts",
@@ -28,7 +28,8 @@
     "README.md"
   ],
   "scripts": {
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test"
   },
   "peerDependencies": {
     "@mariozechner/pi-coding-agent": "*",
@@ -41,6 +42,7 @@
     "typescript": "^5.7.0"
   },
   "dependencies": {
-    "smol-toml": "^1.9.0"
+    "smol-toml": "^1.9.0",
+    "undici": "^7.30.3"
   }
 }

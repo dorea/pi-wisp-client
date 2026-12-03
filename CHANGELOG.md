@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.0] - 2026-12-03
+
+### Added
+
+- 可在 `~/.wisp-proxy.toml` 按域名为 GitHub Copilot 等 HTTP 请求配置带认证的 HTTP / HTTPS CONNECT 或 SOCKS5 代理，支持直接填写 `url` 或使用 `url_env`。Wisp 网关连接与媒体下载保持原网络行为。
+
 ## [0.3.0] - 2026-11-16
 
 ### Fixed

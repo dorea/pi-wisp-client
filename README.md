@@ -13,14 +13,14 @@ pi install git:github.com/dorea/pi-wisp-client@main
 pi update --extensions
 
 # 钉某个版本
-pi install git:github.com/dorea/pi-wisp-client@v0.3.0
+pi install git:github.com/dorea/pi-wisp-client@v0.4.0
 ```
 
 装完 **重启会话**（或在会话里 `/reload`）才会加载新代码。
 
 ## 配置
 
-唯一一份配置：`~/.wisp-gateway.toml`（0600，含 token，**不要提交到 git**）。
+网关连接配置：`~/.wisp-gateway.toml`（0600，含 token，**不要提交到 git**）。
 
 ```toml
 url = "wss://你的网关/agent"
@@ -39,6 +39,27 @@ keep_alive = true
 
 也可以不手写文件，直接在 pi 里：`/wisp-login <url> <agentId> <token> [session|dir|off]`。
 改完配置用 `/wisp-reload` 重新连接。旧的 `~/.wisp-gateway.json` 首次读取时会自动迁移成 TOML。
+
+## 给 GitHub Copilot 配代理（可选）
+
+在**运行 pi 的机器**上创建 `~/.wisp-proxy.toml`，然后完全重启 pi；用 pi-web 时，重启承载会话的进程。使用原来的 `github-copilot` provider 即可，不必切换模型或重新登录。此文件独立于 `~/.wisp-gateway.toml`，`/wisp-login` 不会覆盖它，`/wisp-reload` 也不重载代理。
+
+```toml
+[proxies.copilot]
+url = "http://USERNAME:PASSWORD@proxy.example.com:3128"
+# SOCKS5 可改为：url = "socks5h://USERNAME:PASSWORD@proxy.example.com:1080"
+# 或改为引用环境变量：url_env = "WISP_COPILOT_PROXY_URL"（与 url 二选一）
+
+[[rules]]
+hosts = ["github.com", "api.github.com", "*.githubcopilot.com"]
+proxy = "copilot"
+```
+
+- `url` 可直接写地址，无需环境变量。使用 `url_env` 时，让运行 pi 的进程继承对应变量，变量值是完整的代理 URL。不需要认证就省略 `USERNAME:PASSWORD@`；凭证中的 `@` 等特殊字符需要 URL 编码（例如 `%40`）。
+- 支持 HTTP / HTTPS CONNECT 和 SOCKS5（`socks5://`、`socks5h://` 都由代理端解析目标域名）。远程代理跨公网时，建议用可信的加密链路，例如 HTTPS 代理或 VPN；普通 HTTP 和 SOCKS5 不加密客户端到代理之间的认证。
+- 直接填写 `url` 时密码以明文保存在本机配置中。不要提交这份文件；Unix 上建议 `chmod 600 ~/.wisp-proxy.toml`，Windows 上限制文件仅当前用户可读。
+- 整台机器的其他进程不受影响。同一 pi 进程中，经由 Node `fetch`/Undici 的 HTTP 请求按**第一条命中的域名规则**走代理（`*.example.com` 不含 `example.com` 本身）。上面三类域名覆盖普通 Copilot 的设备登录、令牌刷新、模型查询及对话；浏览器打开的授权网页受浏览器自己的网络设置控制。Wisp 网关 WebSocket 和网关媒体下载保持原网络行为。
+- 无配置文件或域名未命中，保持原网络行为。已命中的请求遇到代理配置或连接错误时不会回退直连；若整个 TOML 或规则格式无效，代理不会启用，原因见 `/wisp-log`。
 
 ## 常用命令
 
